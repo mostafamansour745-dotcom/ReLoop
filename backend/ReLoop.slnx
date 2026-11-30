@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="ReLoop.Api.Tests/ReLoop.Api.Tests.csproj" />
+  <Project Path="ReLoop.Api/ReLoop.Api.csproj" />
+</Solution>

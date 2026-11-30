@@ -1,0 +1,36 @@
+# .NET / ASP.NET Core / EF Core
+bin/
+obj/
+TestResults/
+.vs/
+*.user
+*.suo
+*.userprefs
+*.sln.docstates
+
+# React / Vite / TypeScript / Node
+node_modules/
+dist/
+dist-ssr/
+.vite/
+*.tsbuildinfo
+*.local
+npm-debug.log*
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+appsettings.Local.json
+appsettings.*.local.json
+secrets.json
+*.pfx
+*.key
+*.pem
+
+# IDE and OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db

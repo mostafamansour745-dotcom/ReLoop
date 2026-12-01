@@ -12,22 +12,57 @@ When practicing on coding platforms such as LeetCode and Codeforces, learners of
 
 ## Main MVP Scope
 
-- **Authentication & Ownership:** Email/password registration and login with backend-enforced per-user data isolation.
+- **Authentication & Ownership:** Email/password registration and login with backend-enforced per-user data isolation and per-IP rate limiting on auth endpoints.
 - **Problem Management:** Add, view, and edit active problems (name, free-text source, optional URL), plus Archive and Restore in place of permanent deletion.
 - **Review Queue & Early Review:** View active due problems ordered by oldest due date first (and status priority on ties), or start an early review (`Review Now`).
-- **Performance-Based Scheduling:** Initial review after 7 days, then `14 → 30 → 60 → 90` days for `Solved independently`, 14 days (preserving level) for `Solved with help`, and 14 days (resetting level) for `Couldn't solve`.
+- **Adaptive Spaced Scheduling:**
+  - Initial review after **7 days** (`NotReviewed`, `ReviewLevel = 0`).
+  - **Solved independently:** `14 → 30 → 60 → 90` days (clamped at 90 days).
+  - **Solved with help:** Half of the current mastery-level interval with a **7-day minimum** (`7→7`, `14→7`, `30→15`, `60→30`, `90→45`), preserving `ReviewLevel`.
+  - **Couldn't solve:** **3 days** on first failure or **7 days** on repeated consecutive failure, resetting `ReviewLevel` to `0`.
 - **Snooze & Single-Step Undo:** Postpone due problems by 7, 14, or 30 days without changing performance history, and undo the latest eligible review attempt while preserving retained history.
 
 ## Approved Technology Stack
 
-- **Backend:** C#, ASP.NET Core Web API, Entity Framework Core, ASP.NET Core Identity (JWT Bearer authentication)
-- **Database:** PostgreSQL
+- **Backend:** C#, ASP.NET Core 10 Web API, Entity Framework Core, ASP.NET Core Identity (JWT Bearer authentication)
+- **Database:** PostgreSQL (Neon in production)
 - **Frontend:** React, Vite, TypeScript
-- **Documentation & Operations:** Swagger / OpenAPI, Git & GitHub, Render or Railway (TBD), UptimeRobot (`GET /health`)
+- **Documentation & Operations:** Swagger / OpenAPI, Git & GitHub, Render (Web Service + Static Site), UptimeRobot (`GET /health`)
 
 ## Current Project Status
 
-**Currently under development.** Product requirements, technical decisions, architecture, and implementation planning are approved; application code and features are not yet implemented.
+**MVP implemented and verified locally.** Backend unit/integration tests, frontend TypeScript/Vite production build, security hardening, and manual browser verification are complete. Production deployment (Render + Neon + UptimeRobot) is prepared in [render.yaml](render.yaml) and [backend/Dockerfile](backend/Dockerfile).
+
+## Local Development Setup
+
+### Prerequisites
+- .NET 10 SDK
+- Node.js 22+ & npm
+- PostgreSQL
+
+### Backend (`backend/ReLoop.Api`)
+```powershell
+cd backend
+dotnet user-secrets init --project ReLoop.Api
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=reloop_dev;Username=postgres;Password=YOUR_PASSWORD" --project ReLoop.Api
+dotnet user-secrets set "Jwt:SecretKey" "YOUR_32_PLUS_CHAR_SECRET_KEY" --project ReLoop.Api
+dotnet ef database update --project ReLoop.Api
+dotnet run --project ReLoop.Api --launch-profile http
+```
+
+### Frontend (`frontend`)
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+Open `http://localhost:5173`.
+
+### Running Tests & Production Build
+```powershell
+dotnet test backend/ReLoop.slnx -c Release
+cd frontend && npm run build
+```
 
 ## Project Documentation
 

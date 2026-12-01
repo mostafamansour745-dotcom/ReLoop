@@ -841,6 +841,6 @@ A milestone is complete when all its tasks are complete and its deliverable work
 | Active Problems list default sort order | Implementing Task 2.5 / Task 4.3 |
 | Undo UI placement/presentation | Implementing Task 4.4 |
 | Archived list layout/default sort | Implementing Task 4.5 |
-| Deployment provider and production CORS origins | Task 5.1 |
+| Deployment provider and production CORS origins | Task 0.1b resolved (`Render` Web Service + Static Site + `Neon` PostgreSQL); set final production frontend CORS origin in Task 5.1/5.2 |
 
 **Important:** These TBDs do not all block the same work. Do not delay repository setup, local CORS, database foundation, or unrelated frontend scaffolding while waiting for deployment or screen-level decisions.

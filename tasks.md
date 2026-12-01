@@ -396,10 +396,10 @@ If documents conflict, do not silently choose one. Stop and obtain Product Owner
 **Dependencies:** Task 3.1.
 
 **Acceptance criteria:**
-- Solved independently follows `14 → 30 → 60 → 90` days.
-- Progression is capped at 90 days.
-- Solved with help schedules 14 days and preserves ReviewLevel.
-- Couldn't solve schedules 14 days and resets ReviewLevel.
+- Solved independently follows `14 → 30 → 60 → 90` days (`ReviewLevel` `0 → 4`).
+- Progression is capped at 90 days (`ReviewLevel` clamped at `4`).
+- Solved with help schedules `max(7, currentInterval / 2)` days based on the preserved `ReviewLevel` (`7, 7, 15, 30, 45`), preserves `ReviewLevel`, and sets `Status = SolvedWithHelp`.
+- Couldn't solve schedules `3` days on first failure (`Status != CouldntSolve`) or `7` days on repeated consecutive failure (`Status == CouldntSolve`), and resets `ReviewLevel` to `0`.
 - Every attempt creates a ReviewHistory record.
 - Previous state snapshots are captured before mutation.
 - Schedule calculation uses the actual client-supplied review date.

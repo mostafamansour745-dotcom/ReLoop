@@ -69,7 +69,7 @@ src/
 | Url | nullable; `http`/`https` only, max 500 chars |
 | Status | enum: NotReviewed / CouldntSolve / SolvedWithHelp / SolvedIndependently |
 | NextReviewDate | date-only |
-| ReviewLevel | int; indexes `[14, 30, 60, 90]`, clamped at final value |
+| ReviewLevel | int (`0..4`); `0` = initial 7-day state, `1..4` = completed independent-success tiers `[14, 30, 60, 90]` clamped at `4` (no extra interval or fail-counter columns needed) |
 | IsArchived | bool |
 | CreatedAt | datetime |
 

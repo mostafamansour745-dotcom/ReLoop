@@ -184,6 +184,52 @@ public class ReviewSchedulingServiceTests
     }
 
     [Fact]
+    public async Task SubmitReview_ConsecutiveSolvedWithHelp_KeepsSameHalvedIntervalWithoutCumulativeHalving()
+    {
+        var (db, conn) = TestDbHelper.CreateSqliteDb();
+        await using var _ = conn;
+        await using var __ = db;
+        await TestDbHelper.SeedUserAsync(db, "user-1", "u1@example.com");
+        var service = CreateService(db);
+        var p = (await service.CreateProblemAsync("user-1", "P1", "LC", null, new DateOnly(2026, 1, 1))).Value!;
+
+        await service.SubmitReviewAsync("user-1", p.Id, ReviewResult.SolvedIndependently, new DateOnly(2026, 1, 8));
+        await service.SubmitReviewAsync("user-1", p.Id, ReviewResult.SolvedIndependently, new DateOnly(2026, 1, 22)); // -> level 2 (30d)
+
+        var help1Date = new DateOnly(2026, 2, 21);
+        var help1 = (await service.SubmitReviewAsync("user-1", p.Id, ReviewResult.SolvedWithHelp, help1Date)).Value!;
+        Assert.Equal(help1Date.AddDays(15), help1.NextReviewDate);
+        Assert.Equal(2, help1.ReviewLevel);
+
+        var help2Date = help1Date.AddDays(15);
+        var help2 = (await service.SubmitReviewAsync("user-1", p.Id, ReviewResult.SolvedWithHelp, help2Date)).Value!;
+        Assert.Equal(help2Date.AddDays(15), help2.NextReviewDate);
+        Assert.Equal(2, help2.ReviewLevel);
+    }
+
+    [Fact]
+    public async Task SubmitReview_CouldntSolveThenHelpThenCouldntSolve_ResetsFailureStreak()
+    {
+        var (db, conn) = TestDbHelper.CreateSqliteDb();
+        await using var _ = conn;
+        await using var __ = db;
+        await TestDbHelper.SeedUserAsync(db, "user-1", "u1@example.com");
+        var service = CreateService(db);
+        var p = (await service.CreateProblemAsync("user-1", "P1", "LC", null, new DateOnly(2026, 1, 1))).Value!;
+
+        var fail1 = (await service.SubmitReviewAsync("user-1", p.Id, ReviewResult.CouldntSolve, new DateOnly(2026, 1, 8))).Value!;
+        Assert.Equal(new DateOnly(2026, 1, 11), fail1.NextReviewDate); // +3 days
+
+        var help = (await service.SubmitReviewAsync("user-1", p.Id, ReviewResult.SolvedWithHelp, new DateOnly(2026, 1, 11))).Value!;
+        Assert.Equal(ProblemStatus.SolvedWithHelp, help.Status);
+        Assert.Equal(new DateOnly(2026, 1, 18), help.NextReviewDate); // +7 days
+
+        var failAfterHelp = (await service.SubmitReviewAsync("user-1", p.Id, ReviewResult.CouldntSolve, new DateOnly(2026, 1, 18))).Value!;
+        Assert.Equal(ProblemStatus.CouldntSolve, failAfterHelp.Status);
+        Assert.Equal(new DateOnly(2026, 1, 21), failAfterHelp.NextReviewDate); // +3 days (first failure again)
+    }
+
+    [Fact]
     public async Task SubmitReview_EarlyAndSameDayMultipleAttempts_RecalculatesFromActualDate()
     {
         var (db, conn) = TestDbHelper.CreateSqliteDb();

@@ -49,11 +49,14 @@
 - **Trade-offs:** None meaningful — Archive already covers the "remove from view" use case.
 - **Affected components:** API endpoint list (removes one, adds `archive`/`restore` endpoints).
 
-### 8. ReviewLevel Representation
-- **Decision:** `ReviewLevel` is an integer that indexes into a fixed backend constant array `[14, 30, 60, 90]`, clamped at the final value once reached.
-- **Reason:** Simplest correct representation of the progression; no product-visible implication.
-- **Trade-offs:** None significant.
-- **Affected components:** Scheduling logic only; must reference a single shared constant, not duplicated values.
+### 8. ReviewLevel Representation & Adaptive Scheduling Rules
+- **Decision:** Keep the existing schema (`Problem.ReviewLevel` `0..4` and `Problem.Status`) with no additional columns or migrations:
+  - **`SolvedIndependently`:** Advances `ReviewLevel` (`0 → 1 → 2 → 3 → 4`, clamped at `4`) and schedules `14 → 30 → 60 → 90` days (clamped at `90`).
+  - **`SolvedWithHelp`:** Preserves `ReviewLevel` unchanged and schedules `max(7, currentInterval / 2)` days based on the interval associated with the preserved `ReviewLevel` (`0→7`, `1→14`, `2→30`, `3→60`, `4→90` → resulting in `7`, `7`, `15`, `30`, `45` days respectively). Repeated `SolvedWithHelp` at the same level keeps the same halved interval (it does not halve cumulatively) and resets any prior failure streak because `Status` becomes `SolvedWithHelp`.
+  - **`CouldntSolve`:** Schedules `3` days if the previous `Status` was not `CouldntSolve` (first failure), or `7` days if the previous `Status` was already `CouldntSolve` (repeated consecutive failure); resets `ReviewLevel` to `0`.
+- **Reason:** Captures the full adaptive spaced-repetition behavior cleanly using `ReviewLevel` (`0..4`) and `Status` without introducing derived columns (`CurrentIntervalDays`) or extra failure counters (`ConsecutiveFailCount`) unless a third failure escalation tier is ever needed.
+- **Trade-offs:** Snooze changes `NextReviewDate` only, so a subsequent `SolvedWithHelp` still halves the mastery-level interval rather than the temporary snooze duration.
+- **Affected components:** `DomainConstants.cs`, `ReviewSchedulingService.ApplyReviewOutcome`.
 
 ### 9. Same-Day Tie-Break Granularity
 - **Decision:** `NextReviewDate` is stored and compared as a date only (no time component).

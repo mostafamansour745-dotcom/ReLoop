@@ -435,8 +435,8 @@ The MVP is accepted when the following behaviors can be demonstrated and verifie
 ### Review Results and Scheduling
 
 20. Selecting `Solved independently` advances the progression and schedules 14, then 30, then 60, then 90 days from the actual review date; the progression remains capped at 90 days.
-21. Selecting `Solved with help` schedules 14 days from the actual review date and preserves the independent-success level.
-22. Selecting `Couldn't solve` schedules 14 days from the actual review date and resets the independent-success level to its starting level.
+21. Selecting `Solved with help` schedules half of the current mastery-level interval with a minimum of 7 days (7→7, 14→7, 30→15, 60→30, 90→45) from the actual review date and preserves the independent-success level.
+22. Selecting `Couldn't solve` schedules 3 days on first failure or 7 days on repeated consecutive failure from the actual review date, and resets the independent-success level to its starting level (`0`).
 23. A problem can receive multiple review attempts on the same day. Each attempt is retained, and the latest non-undone attempt determines the current result and schedule.
 
 ### Snooze

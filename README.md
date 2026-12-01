@@ -17,9 +17,6 @@
   <img src="https://img.shields.io/badge/Cloudflare%20Workers-F38020?style=for-the-badge&logo=cloudflare&logoColor=white" alt="Cloudflare Workers" />
 </p>
 
-**Public Frontend (Cloudflare Workers):** [reloop.mostafamansour745.workers.dev](https://reloop.mostafamansour745.workers.dev)  
-<sub>The frontend is publicly accessible, while interactive API features require the local backend and temporary Cloudflare Quick Tunnel to be running.</sub>
-
 </div>
 
 ---
@@ -72,7 +69,7 @@ ReLoop is built as a **single ASP.NET Core Web API monolith** paired with a **si
 | **Database** | PostgreSQL (hosted on **Neon**), Npgsql EF Core provider, EF Core Migrations |
 | **Frontend SPA** | React 19, TypeScript 7, Vite 8 |
 | **API Docs & Security** | Microsoft.AspNetCore.OpenApi, JWT Bearer (`HS256`), Built-in Per-IP Rate Limiting |
-| **Current Demo Hosting** | Cloudflare Workers (Frontend static assets) + Local ASP.NET Core API via Cloudflare Quick Tunnel |
+| **Deployment Status** | Frontend deployed to Cloudflare Workers; Backend runs locally (no permanent host selected) |
 
 ### System & Layer Architecture
 
@@ -80,14 +77,12 @@ ReLoop is built as a **single ASP.NET Core Web API monolith** paired with a **si
 flowchart LR
     Browser["User Browser"]
     FE["React + Vite SPA\n(src/auth, problems, review, shared)"]
-    Tunnel["Cloudflare Quick Tunnel\n(HTTPS Edge)"]
     Ctrl["ASP.NET Core Controllers\n(Auth, Problems, Review)"]
     Svc["ReviewSchedulingService\n& OwnershipHelper"]
     DB[("Neon PostgreSQL\nvia ReLoopDbContext")]
 
     Browser --> FE
-    FE -->|"HTTPS + Bearer JWT + localDate"| Tunnel
-    Tunnel -->|"X-Forwarded-For / Proto"| Ctrl
+    FE -->|"HTTPS/HTTP + Bearer JWT + localDate"| Ctrl
     Ctrl -->|"DTOs"| Svc
     Svc -->|"EF Core LINQ"| DB
 ```
@@ -262,12 +257,13 @@ When running in the `Development` environment, the OpenAPI specification is expo
 
 ## 🚀 Prerequisites & Local Setup
 
+> Running ReLoop with full interactive functionality requires **both** the ASP.NET Core backend and the React frontend to be running locally.
+
 ### Prerequisites
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/download)
 - [Node.js 22+](https://nodejs.org/) & npm
 - PostgreSQL (local instance or [Neon](https://neon.tech/) serverless PostgreSQL)
-- Optional (for temporary public demo): [`cloudflared`](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/)
 
 ### 1. Clone & Configure Backend Secrets
 
@@ -326,43 +322,13 @@ npm run build
 
 ---
 
-## 🌐 Current Deployment Architecture & Public Demo Instructions
+## 🌐 Deployment Status
 
-ReLoop currently uses a zero-cost, no-credit-card temporary demo setup while permanent free backend hosting options are being evaluated:
+- **Frontend:** Deployed as static assets to **Cloudflare Workers**.
+- **Database:** PostgreSQL hosted on **Neon**.
+- **Backend:** Not currently hosted on a permanent server; it must be run locally.
 
-- **Frontend (`https://reloop.mostafamansour745.workers.dev`):** Deployed as static assets on Cloudflare Workers and remains publicly accessible even when the host machine is off.
-- **Backend & Tunnel:** The ASP.NET Core Web API runs locally on port `5166` and is exposed temporarily over HTTPS via **Cloudflare Quick Tunnel**. Interactive features requiring the API will **not** work when the local backend or Quick Tunnel is stopped, and the Quick Tunnel URL changes whenever restarted.
-- **Database:** Persistent PostgreSQL hosted on **Neon**. Permanent backend hosting has not been finalized yet.
-
-```text
-User Browser ──▶ Cloudflare Workers (https://reloop.mostafamansour745.workers.dev)
-                      │
-                      ▼ (VITE_API_BASE_URL)
-               Cloudflare Quick Tunnel (https://<random>.trycloudflare.com)
-                      │
-                      ▼ (http://localhost:5166)
-               Local ASP.NET Core API ──▶ Neon PostgreSQL
-```
-
-### Running the Temporary Public Demo
-
-1. **Start the local Backend** (connected to Neon via `user-secrets` or `ConnectionStrings__DefaultConnection`):
-   ```powershell
-   dotnet run --project backend\ReLoop.Api --configuration Release --launch-profile http
-   ```
-2. **Expose port `5166` over HTTPS using Cloudflare Quick Tunnel:**
-   ```powershell
-   cloudflared tunnel --url http://localhost:5166
-   ```
-   Copy the generated `https://<random>.trycloudflare.com` URL.
-3. **Ensure CORS includes your frontend origin** in `Cors:AllowedOrigins` (already configured for `https://reloop.mostafamansour745.workers.dev`).
-4. **Rebuild & redeploy the Frontend** whenever the temporary Quick Tunnel URL changes, because Vite bakes `VITE_API_BASE_URL` into the static bundle at build time:
-   ```powershell
-   cd frontend
-   $env:VITE_API_BASE_URL = "https://<random>.trycloudflare.com"
-   npm run build
-   ```
-   Then upload `frontend/dist` to Cloudflare Workers.
+> **Note:** ReLoop is not currently a permanently hosted, 24/7 full-stack service. Permanent free backend hosting has not yet been selected, so full application functionality requires running the backend locally.
 
 ---
 
@@ -391,9 +357,8 @@ User Browser ──▶ Cloudflare Workers (https://reloop.mostafamansour745.work
 - **In-Memory JWT Storage:** Tokens are stored only in React memory (`useState` + `useRef`) and cleared on refresh, logout, or `401` responses — never persisted in `localStorage`, `sessionStorage`, or cookies.
 - **Per-IP Auth Rate Limiting:** `POST /api/auth/login` and `POST /api/auth/register` are protected by ASP.NET Core's fixed-window limiter (10 requests/minute per client IP), reading `X-Forwarded-For` via `UseForwardedHeaders()`.
 - **Safe External Links:** Backend and frontend restrict problem URLs to `http` and `https` schemes only, and React renders links with `target="_blank" rel="noopener noreferrer"`.
-- **Known Limitations (MVP / Demo):**
-  - Cloudflare Quick Tunnel URLs are ephemeral and change on every tunnel restart (requiring a frontend rebuild with the new `VITE_API_BASE_URL`).
-  - Permanent backend hosting has not yet been selected.
+- **Known Limitations (MVP):**
+  - Permanent backend hosting has not yet been selected; the backend must be run locally for full interactive functionality.
   - Registration returns ASP.NET Core Identity validation errors directly for user feedback (allowing email-existence checks on register).
 
 ---

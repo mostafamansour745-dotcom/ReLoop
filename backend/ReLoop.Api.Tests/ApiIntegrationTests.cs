@@ -169,4 +169,42 @@ public class ApiIntegrationTests : IDisposable
         Assert.False(restored.CanUndo);
         Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsync($"/api/review/{created.Id}/undo", null)).StatusCode);
     }
+
+    [Fact]
+    public async Task AuthEndpoints_RateLimitExcessiveRequestsPerForwardedIp_Returns429()
+    {
+        var client = _factory.CreateClient();
+
+        for (var i = 0; i < 10; i++)
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Post, "/api/auth/login")
+            {
+                Content = JsonContent.Create(new { email = "nobody@example.com", password = "wrongpassword" })
+            };
+            req.Headers.Add("X-Forwarded-For", "203.0.113.50");
+
+            var resp = await client.SendAsync(req);
+            Assert.Equal(HttpStatusCode.Unauthorized, resp.StatusCode);
+        }
+
+        // 11th request from the same forwarded IP exceeds the 10/min limit
+        using var blockedReq = new HttpRequestMessage(HttpMethod.Post, "/api/auth/register")
+        {
+            Content = JsonContent.Create(new { email = "ratelimited@example.com", password = "password123" })
+        };
+        blockedReq.Headers.Add("X-Forwarded-For", "203.0.113.50");
+
+        var blockedResp = await client.SendAsync(blockedReq);
+        Assert.Equal(HttpStatusCode.TooManyRequests, blockedResp.StatusCode);
+
+        // A different forwarded IP still has its own independent quota
+        using var otherIpReq = new HttpRequestMessage(HttpMethod.Post, "/api/auth/login")
+        {
+            Content = JsonContent.Create(new { email = "nobody@example.com", password = "wrongpassword" })
+        };
+        otherIpReq.Headers.Add("X-Forwarded-For", "203.0.113.51");
+
+        var otherIpResp = await client.SendAsync(otherIpReq);
+        Assert.Equal(HttpStatusCode.Unauthorized, otherIpResp.StatusCode);
+    }
 }

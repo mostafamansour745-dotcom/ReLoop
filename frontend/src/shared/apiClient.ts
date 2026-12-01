@@ -81,6 +81,10 @@ async function extractErrorMessage(response: Response): Promise<string> {
   } catch {
     // Non-JSON response body
   }
+  if (response.status === 429) {
+    return 'Too many attempts. Please wait a minute and try again.';
+  }
+
   return `Request failed (${response.status})`;
 }
 

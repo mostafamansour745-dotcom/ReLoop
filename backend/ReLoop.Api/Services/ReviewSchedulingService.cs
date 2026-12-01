@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using ReLoop.Api.Data;
 
@@ -109,20 +110,7 @@ public sealed class ReviewSchedulingService
             .Where(p => p.UserId == userId && !p.IsArchived)
             .OrderBy(p => p.NextReviewDate)
             .ThenByDescending(p => p.CreatedAt)
-            .Select(p => new ProblemSummaryDto(
-                p.Id,
-                p.Name,
-                p.Source,
-                p.Url,
-                p.Status,
-                p.NextReviewDate,
-                p.ReviewLevel,
-                p.IsArchived,
-                p.CreatedAt,
-                p.ReviewHistories
-                    .OrderByDescending(r => r.Id)
-                    .Select(r => !r.IsUndone && !r.UndoLocked)
-                    .FirstOrDefault()))
+            .Select(ActiveSummaryProjection)
             .ToListAsync(cancellationToken);
     }
 
@@ -163,20 +151,7 @@ public sealed class ReviewSchedulingService
             .OrderBy(p => p.NextReviewDate)
             .ThenBy(p => (int)p.Status)
             .ThenBy(p => p.Id)
-            .Select(p => new ProblemSummaryDto(
-                p.Id,
-                p.Name,
-                p.Source,
-                p.Url,
-                p.Status,
-                p.NextReviewDate,
-                p.ReviewLevel,
-                p.IsArchived,
-                p.CreatedAt,
-                p.ReviewHistories
-                    .OrderByDescending(r => r.Id)
-                    .Select(r => !r.IsUndone && !r.UndoLocked)
-                    .FirstOrDefault()))
+            .Select(ActiveSummaryProjection)
             .ToListAsync(cancellationToken);
     }
 
@@ -463,6 +438,22 @@ public sealed class ReviewSchedulingService
 
         return (trimmedName, trimmedSource, normalizedUrl, null);
     }
+
+    private static readonly Expression<Func<Problem, ProblemSummaryDto>> ActiveSummaryProjection =
+        p => new ProblemSummaryDto(
+            p.Id,
+            p.Name,
+            p.Source,
+            p.Url,
+            p.Status,
+            p.NextReviewDate,
+            p.ReviewLevel,
+            p.IsArchived,
+            p.CreatedAt,
+            p.ReviewHistories
+                .OrderByDescending(r => r.Id)
+                .Select(r => !r.IsUndone && !r.UndoLocked)
+                .FirstOrDefault());
 
     private static ProblemSummaryDto ToDto(Problem problem, bool canUndo) =>
         new(

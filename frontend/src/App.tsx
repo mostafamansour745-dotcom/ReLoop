@@ -39,7 +39,10 @@ export default function App() {
           </button>
           <button
             className={`btn btn-link nav-link${activeTab === 'review' ? ' active' : ''}`}
-            onClick={() => setActiveTab('review')}
+            onClick={() => {
+              setEarlyReviewProblem(null)
+              setActiveTab('review')
+            }}
           >
             Review Queue
           </button>

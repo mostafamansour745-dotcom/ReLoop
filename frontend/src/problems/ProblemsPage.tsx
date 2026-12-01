@@ -87,6 +87,7 @@ export function ProblemsPage({ onStartEarlyReview }: ProblemsPageProps) {
 
       {editing && (
         <ProblemForm
+          key={editing.id}
           existing={editing}
           onSaved={() => {
             setEditing(null);

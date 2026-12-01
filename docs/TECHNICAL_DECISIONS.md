@@ -90,14 +90,16 @@
 
 ---
 
-## Unresolved Items (Carried Forward)
+## Deployment & Remaining Decisions
 
-These remain open and should be resolved before the affected functionality is implemented:
+### Resolved Implementation Contracts (Task 0.1a)
+- Exact API routes and schemas (`architecture.md` Section 6 + `GET /api/problems/{id}`), `localDate` (`YYYY-MM-DD`) transport, 24-hour JWT expiration, React in-memory token storage, and 8-character minimum password policy.
 
-- Exact API route names and full request/response schemas (Archive, Restore, Review Queue, Review result, Snooze, Undo).
-- Exact API request format for transmitting the client's local date (parameter name/format).
-- JWT access-token expiration duration.
-- Detailed password policy.
-- Deployment provider selection (Render or Railway) and resulting CORS/origin configuration.
+### Deployment Status (Task 0.1b)
+- **Original plan (cancelled):** Render or Railway (Render required credit-card verification; Railway lacks a permanent free tier).
+- **Current demo setup:** `Neon` PostgreSQL (database), `Cloudflare Workers` (`https://reloop.mostafamansour745.workers.dev`, frontend), and local ASP.NET Core API exposed via `Cloudflare Quick Tunnel`.
+- **Unresolved future decision:** Permanent free, no-credit-card backend hosting provider and final always-on backend origin.
+
+### Remaining Open Product/UX Items
 - Archived-list default sort order and detailed layout.
 - Whether snooze actions should ever be displayed to users as a separate activity history in a future version (explicitly out of MVP scope).

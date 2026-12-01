@@ -16,9 +16,9 @@ Do not invent requirements, expand MVP scope, or alter approved architecture.
 ReLoop is a coding-problem review web application where users save problems they struggled with and revisit them on a performance-based spaced schedule.
 
 - **Backend:** C#, ASP.NET Core Web API (single monolith), Entity Framework Core, ASP.NET Core Identity
-- **Database:** PostgreSQL
-- **Frontend:** React + Vite + **TypeScript** (SPA)
-- **API Docs & Ops:** Swagger / OpenAPI, `GET /health`, Git & GitHub, Render or Railway, UptimeRobot
+- **Database:** PostgreSQL (`Neon`)
+- **Frontend:** React + Vite + **TypeScript** (SPA, currently hosted on Cloudflare Workers for demo)
+- **API Docs & Ops:** OpenAPI (`/openapi/v1.json` in Development), `GET /health`, Git & GitHub; temporary demo backend via Cloudflare Quick Tunnel (permanent free backend hosting undecided; Render/Railway and UptimeRobot are not used)
 
 **Explicitly Out of Scope (Do Not Implement):**
 Notes/explanations, tags/categories, analytics/dashboards, streaks/gamification, AI features, notifications/reminders, social features, mobile apps, platform auto-importing, adaptive scheduling algorithms, dedicated user-facing Review History or Snooze History screens, hard/permanent problem deletion, and multi-step/chained Undo.
@@ -142,4 +142,4 @@ Known unresolved items from the approved docs that must be confirmed before impl
 3. JWT access-token expiration duration and detailed password policy.
 4. Tie-breaker order in Review Queue when both `NextReviewDate` and `Status` priority are equal.
 5. Archived Problems default sort order, layout details, and exact Undo UI placement/presentation.
-6. Deployment provider (`Render` vs `Railway`) and production frontend/backend CORS origin topology.
+6. Permanent free backend hosting provider and final always-on CORS origin topology (current demo uses Cloudflare Workers `https://reloop.mostafamansour745.workers.dev` + Neon PostgreSQL + local API via Cloudflare Quick Tunnel; Render/Railway cancelled).

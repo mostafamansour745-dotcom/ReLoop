@@ -325,16 +325,17 @@ This section records technical decisions already approved in `TECHNICAL_DECISION
 - Git and GitHub
 
 **Deployment and Monitoring**
-- Render or Railway (provider selection remains TBD).
-- UptimeRobot.
+- **Original plan (superseded):** Render or Railway + UptimeRobot (Render required credit-card verification).
+- **Current demo setup:** Neon PostgreSQL (database), Cloudflare Workers (`https://reloop.mostafamansour745.workers.dev`, frontend), and local ASP.NET Core API exposed via Cloudflare Quick Tunnel.
+- **Unresolved future decision:** Permanent free backend hosting provider and always-on uptime monitoring.
 - Health check endpoint: `GET /health`.
 
 ### 7.2 Confirmed Engineering Decisions Relevant to Product Behavior
 
 - Authentication uses JWT Bearer with one access token and no refresh token in the MVP.
-- The token must not be stored in `localStorage`. The exact client-side token storage approach remains **TBD**.
+- The token is stored strictly in React in-memory state (never in `localStorage`, `sessionStorage`, or cookies).
 - `Status`, `NextReviewDate`, and `ReviewLevel` are stored on the `Problems` record as current state.
-- `ReviewLevel` is an integer that indexes the shared backend progression `[14, 30, 60, 90]`, clamped at the final level.
+- `ReviewLevel` is an integer (`0..4`) tracking completed independent-success tiers `[14, 30, 60, 90]`, clamped at `4` (`90` days).
 - `NextReviewDate` is date-only, not a date-time value.
 - The client supplies its local date for date-producing operations: problem creation, review submission, and snooze.
 - There is no per-user timezone field; the backend uses the client-supplied date as provided.
@@ -459,9 +460,9 @@ The MVP is accepted when the following behaviors can be demonstrated and verifie
 
 ### Deployment and Operations
 
-36. The application is deployed and accessible over HTTPS.
-37. `GET /health` responds successfully in the deployed environment.
-38. Uptime monitoring is configured.
+36. The application is accessible over HTTPS (current demo: Cloudflare Workers frontend + Cloudflare Quick Tunnel backend).
+37. `GET /health` responds successfully in the deployed/demo environment.
+38. Uptime monitoring (originally planned via UptimeRobot) is deferred until a permanent backend hosting provider is selected.
 
 ## 11. Remaining TBD Items
 
@@ -475,16 +476,11 @@ The following items are intentionally not decided in this PRD. They must not be 
 - Exact placement and presentation of the Undo action in the interface.
 - Whether snooze activity should ever be exposed in a user-facing history in a future version. It is not part of the MVP UI.
 
-### Technical / Implementation TBD
+### Technical / Implementation Status & Remaining TBDs
 
-- Exact API route names and complete request/response contracts for Archive, Restore, Review Queue date input, review submission, Snooze, and Undo.
-- Exact request format and parameter/property name used to transmit the client local date (`YYYY-MM-DD` is the intended date-only value; the transport contract is not yet fixed).
-- Client-side access-token storage approach. It must not use `localStorage`; no other storage mechanism is selected in the approved technical decisions.
-- JWT access-token expiration duration.
-- Detailed password policy.
-- Deployment provider selection: Render or Railway.
-- Final frontend/backend origin topology and production CORS configuration.
-- Archived-list default sort order.
+- **Resolved for MVP:** API routes and schemas (`architecture.md` Section 6 + `GET /api/problems/{id}`), client local-date contract (`localDate` `YYYY-MM-DD` / `?date=YYYY-MM-DD`), React in-memory JWT storage, 24-hour JWT expiration, 8-character minimum password policy, database provider (`Neon` PostgreSQL), and demo frontend hosting (`Cloudflare Workers` at `https://reloop.mostafamansour745.workers.dev` with local backend via `Cloudflare Quick Tunnel`).
+- **Remaining TBD (Future Decision):** Permanent free backend hosting provider (original Render/Railway plan cancelled) and permanent backend/CORS origin topology.
+- **Unresolved UX Detail:** Archived-list default sort order (currently `NextReviewDate` ASC, `CreatedAt` DESC in service implementation).
 
 A TBD item does not block the product requirements already defined here. It does mean the affected implementation detail must be explicitly decided before that detail is built.
 

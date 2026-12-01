@@ -69,10 +69,11 @@ If documents conflict, do not silently choose one. Stop and obtain Product Owner
 **Dependencies:** None. This task is intentionally independent of local development.
 
 **Acceptance criteria:**
-- Render or Railway is selected.
-- Production frontend origin(s), backend origin, and allowed CORS origins are documented.
+- **Original plan (cancelled):** Render or Railway (Render required credit-card verification; Railway lacks a permanent free tier).
+- **Current demo setup:** `Neon` PostgreSQL (database), `Cloudflare Workers` (`https://reloop.mostafamansour745.workers.dev`, frontend), and local ASP.NET Core API exposed via `Cloudflare Quick Tunnel`.
+- **Unresolved future decision:** Permanent free backend hosting provider (deferred; does not block local development or demo).
+- Production frontend origin(s) and allowed CORS origins are documented.
 - Unresolved deployment choices do not block Milestones 0–4 or local development.
-- No hosting provider is assumed before approval.
 
 **Relevant documents:**
 - `ReLoop_PRD_Final.md` (Section 7)
@@ -752,36 +753,36 @@ If documents conflict, do not silently choose one. Stop and obtain Product Owner
 - `architecture.md`
 - `AGENTS.md`
 
-### Task 5.2 — Deploy Backend, Database, and Frontend
+### Task 5.2 — Deploy Database, Frontend, and Demo Backend
 
-**Goal:** Publish the application using the approved hosting provider.
+**Goal:** Publish the application for public demo verification (and future permanent backend hosting).
 
-**Expected outcome:** Deployed backend, PostgreSQL database, and frontend.
+**Expected outcome:** Neon PostgreSQL migrated, Cloudflare Workers frontend live, and backend reachable over HTTPS.
 
 **Dependencies:** Task 5.1.
 
 **Acceptance criteria:**
-- Backend is reachable.
-- Frontend is reachable.
-- Frontend communicates with the deployed API.
-- Database migrations are applied.
-- Authentication and core problem/review operations work in production.
+- Neon PostgreSQL database is provisioned and EF Core migrations are applied (`20261130230920_InitialCreate`).
+- Frontend is deployed on Cloudflare Workers (`https://reloop.mostafamansour745.workers.dev`).
+- Backend is reachable over HTTPS (currently via Cloudflare Quick Tunnel; permanent backend host remains an unresolved future decision).
+- Frontend communicates with the backend API with valid CORS.
+- Authentication and core problem/review operations work end-to-end.
 
 **Relevant documents:**
 - `TECHNICAL_DECISIONS.md`
 - `AGENTS.md`
 
-### Task 5.3 — Configure Health Monitoring
+### Task 5.3 — Configure Health Monitoring (Permanent Host Only)
 
-**Goal:** Make service availability observable.
+**Goal:** Make service availability observable once permanent backend hosting is selected.
 
-**Expected outcome:** Uptime monitoring through the approved monitoring setup.
+**Expected outcome:** Uptime monitoring when a permanent always-on/hosted backend is deployed (deferred for temporary local Quick Tunnel demo).
 
 **Dependencies:** Tasks 1.5 and 5.2.
 
 **Acceptance criteria:**
-- `GET /health` is reachable in production.
-- UptimeRobot monitors the deployed health endpoint.
+- `GET /health` is reachable over HTTPS.
+- External uptime monitoring (originally planned as UptimeRobot) is deferred until a permanent backend hosting provider is selected.
 - No additional monitoring platform or analytics feature is introduced.
 
 **Relevant documents:**
@@ -841,6 +842,6 @@ A milestone is complete when all its tasks are complete and its deliverable work
 | Active Problems list default sort order | Implementing Task 2.5 / Task 4.3 |
 | Undo UI placement/presentation | Implementing Task 4.4 |
 | Archived list layout/default sort | Implementing Task 4.5 |
-| Deployment provider and production CORS origins | Task 0.1b resolved (`Render` Web Service + Static Site + `Neon` PostgreSQL); set final production frontend CORS origin in Task 5.1/5.2 |
+| Deployment provider and production CORS origins | **Current demo:** `Neon` PostgreSQL + `Cloudflare Workers` (`https://reloop.mostafamansour745.workers.dev`) + local API via `Cloudflare Quick Tunnel` (original `Render`/`Railway` plan cancelled). **Unresolved:** Permanent free backend host |
 
 **Important:** These TBDs do not all block the same work. Do not delay repository setup, local CORS, database foundation, or unrelated frontend scaffolding while waiting for deployment or screen-level decisions.

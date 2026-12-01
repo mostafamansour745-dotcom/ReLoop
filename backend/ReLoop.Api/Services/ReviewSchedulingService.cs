@@ -8,7 +8,6 @@ namespace ReLoop.Api.Services;
 /// </summary>
 public sealed class ReviewSchedulingService
 {
-    private const int FixedFallbackDays = 14;
     private readonly ReLoopDbContext _db;
     private readonly OwnershipHelper _ownership;
 
@@ -355,21 +354,28 @@ public sealed class ReviewSchedulingService
         switch (result)
         {
             case ReviewResult.SolvedIndependently:
-                var maxIndex = DomainConstants.ProgressionIntervalDays.Length - 1;
-                var levelIndex = Math.Clamp(problem.ReviewLevel, 0, maxIndex);
+                var maxIntervalIndex = DomainConstants.ProgressionIntervalDays.Length - 1;
+                var levelIndex = Math.Clamp(problem.ReviewLevel, 0, maxIntervalIndex);
                 var days = DomainConstants.ProgressionIntervalDays[levelIndex];
                 problem.NextReviewDate = localDate.AddDays(days);
-                problem.ReviewLevel = Math.Min(levelIndex + 1, maxIndex);
+                problem.ReviewLevel = Math.Min(problem.ReviewLevel + 1, DomainConstants.ProgressionIntervalDays.Length);
                 problem.Status = ProblemStatus.SolvedIndependently;
                 break;
 
             case ReviewResult.SolvedWithHelp:
-                problem.NextReviewDate = localDate.AddDays(FixedFallbackDays);
+                var currentIntervalDays = problem.ReviewLevel > 0
+                    ? DomainConstants.ProgressionIntervalDays[Math.Clamp(problem.ReviewLevel - 1, 0, DomainConstants.ProgressionIntervalDays.Length - 1)]
+                    : DomainConstants.InitialReviewOffsetDays;
+                var helpDays = Math.Max(currentIntervalDays / 2, DomainConstants.MinHelpIntervalDays);
+                problem.NextReviewDate = localDate.AddDays(helpDays);
                 problem.Status = ProblemStatus.SolvedWithHelp;
                 break;
 
             case ReviewResult.CouldntSolve:
-                problem.NextReviewDate = localDate.AddDays(FixedFallbackDays);
+                var failureDays = problem.Status == ProblemStatus.CouldntSolve
+                    ? DomainConstants.RepeatedFailureIntervalDays
+                    : DomainConstants.FirstFailureIntervalDays;
+                problem.NextReviewDate = localDate.AddDays(failureDays);
                 problem.ReviewLevel = 0;
                 problem.Status = ProblemStatus.CouldntSolve;
                 break;

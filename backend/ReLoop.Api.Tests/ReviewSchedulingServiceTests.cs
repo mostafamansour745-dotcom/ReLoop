@@ -98,16 +98,59 @@ public class ReviewSchedulingServiceTests
         var d4 = d3.AddDays(60);
         var r4 = (await service.SubmitReviewAsync("user-1", p.Id, ReviewResult.SolvedIndependently, d4)).Value!;
         Assert.Equal(d4.AddDays(90), r4.NextReviewDate);
-        Assert.Equal(3, r4.ReviewLevel);
+        Assert.Equal(4, r4.ReviewLevel);
 
         var d5 = d4.AddDays(90);
         var r5 = (await service.SubmitReviewAsync("user-1", p.Id, ReviewResult.SolvedIndependently, d5)).Value!;
         Assert.Equal(d5.AddDays(90), r5.NextReviewDate);
-        Assert.Equal(3, r5.ReviewLevel);
+        Assert.Equal(4, r5.ReviewLevel);
     }
 
     [Fact]
-    public async Task SubmitReview_SolvedWithHelpPreservesLevel_AndCouldntSolveResetsLevel()
+    public async Task SubmitReview_SolvedWithHelp_HalvesCurrentIntervalWithSevenDayFloor_AndPreservesLevel()
+    {
+        var (db, conn) = TestDbHelper.CreateSqliteDb();
+        await using var _ = conn;
+        await using var __ = db;
+        await TestDbHelper.SeedUserAsync(db, "user-1", "u1@example.com");
+        var service = CreateService(db);
+
+        // Level 0 (initial 7d) -> Help => min 7 days, level remains 0
+        var p0 = (await service.CreateProblemAsync("user-1", "P0", "LC", null, new DateOnly(2026, 1, 1))).Value!;
+        var help0 = (await service.SubmitReviewAsync("user-1", p0.Id, ReviewResult.SolvedWithHelp, new DateOnly(2026, 1, 8))).Value!;
+        Assert.Equal(new DateOnly(2026, 1, 15), help0.NextReviewDate);
+        Assert.Equal(0, help0.ReviewLevel);
+
+        // Progression: 14 -> 30 -> Help (15) -> Independent (60) -> Help (30) -> Independent (90) -> Help (45)
+        var p = (await service.CreateProblemAsync("user-1", "P1", "LC", null, new DateOnly(2026, 1, 1))).Value!;
+
+        await service.SubmitReviewAsync("user-1", p.Id, ReviewResult.SolvedIndependently, new DateOnly(2026, 1, 8)); // -> level 1 (14d)
+        var helpAt1 = (await service.SubmitReviewAsync("user-1", p.Id, ReviewResult.SolvedWithHelp, new DateOnly(2026, 1, 22))).Value!;
+        Assert.Equal(new DateOnly(2026, 1, 29), helpAt1.NextReviewDate); // 14 / 2 = 7
+        Assert.Equal(1, helpAt1.ReviewLevel);
+
+        await service.SubmitReviewAsync("user-1", p.Id, ReviewResult.SolvedIndependently, new DateOnly(2026, 1, 29)); // -> level 2 (30d)
+        var helpAt2 = (await service.SubmitReviewAsync("user-1", p.Id, ReviewResult.SolvedWithHelp, new DateOnly(2026, 2, 28))).Value!;
+        Assert.Equal(ProblemStatus.SolvedWithHelp, helpAt2.Status);
+        Assert.Equal(new DateOnly(2026, 3, 15), helpAt2.NextReviewDate); // 30 / 2 = 15
+        Assert.Equal(2, helpAt2.ReviewLevel);
+
+        var indepAfterHelp = (await service.SubmitReviewAsync("user-1", p.Id, ReviewResult.SolvedIndependently, new DateOnly(2026, 3, 15))).Value!;
+        Assert.Equal(new DateOnly(2026, 5, 14), indepAfterHelp.NextReviewDate); // 60d
+        Assert.Equal(3, indepAfterHelp.ReviewLevel);
+
+        var helpAt3 = (await service.SubmitReviewAsync("user-1", p.Id, ReviewResult.SolvedWithHelp, new DateOnly(2026, 5, 14))).Value!;
+        Assert.Equal(new DateOnly(2026, 6, 13), helpAt3.NextReviewDate); // 60 / 2 = 30
+        Assert.Equal(3, helpAt3.ReviewLevel);
+
+        await service.SubmitReviewAsync("user-1", p.Id, ReviewResult.SolvedIndependently, new DateOnly(2026, 6, 13)); // -> level 4 (90d)
+        var helpAt4 = (await service.SubmitReviewAsync("user-1", p.Id, ReviewResult.SolvedWithHelp, new DateOnly(2026, 9, 11))).Value!;
+        Assert.Equal(new DateOnly(2026, 10, 26), helpAt4.NextReviewDate); // 90 / 2 = 45
+        Assert.Equal(4, helpAt4.ReviewLevel);
+    }
+
+    [Fact]
+    public async Task SubmitReview_CouldntSolve_Schedules3DaysFirstThen7DaysOnRepeat_AndResetsLevel()
     {
         var (db, conn) = TestDbHelper.CreateSqliteDb();
         await using var _ = conn;
@@ -119,22 +162,25 @@ public class ReviewSchedulingServiceTests
         await service.SubmitReviewAsync("user-1", p.Id, ReviewResult.SolvedIndependently, new DateOnly(2026, 1, 8));
         await service.SubmitReviewAsync("user-1", p.Id, ReviewResult.SolvedIndependently, new DateOnly(2026, 1, 22));
 
-        var helpDate = new DateOnly(2026, 2, 21);
-        var afterHelp = (await service.SubmitReviewAsync("user-1", p.Id, ReviewResult.SolvedWithHelp, helpDate)).Value!;
-        Assert.Equal(ProblemStatus.SolvedWithHelp, afterHelp.Status);
-        Assert.Equal(helpDate.AddDays(14), afterHelp.NextReviewDate);
-        Assert.Equal(2, afterHelp.ReviewLevel);
+        // First failure -> 3 days, level reset to 0
+        var fail1Date = new DateOnly(2026, 2, 21);
+        var fail1 = (await service.SubmitReviewAsync("user-1", p.Id, ReviewResult.CouldntSolve, fail1Date)).Value!;
+        Assert.Equal(ProblemStatus.CouldntSolve, fail1.Status);
+        Assert.Equal(fail1Date.AddDays(3), fail1.NextReviewDate);
+        Assert.Equal(0, fail1.ReviewLevel);
 
-        var nextIndepDate = new DateOnly(2026, 3, 7);
-        var afterIndep = (await service.SubmitReviewAsync("user-1", p.Id, ReviewResult.SolvedIndependently, nextIndepDate)).Value!;
-        Assert.Equal(nextIndepDate.AddDays(60), afterIndep.NextReviewDate);
-        Assert.Equal(3, afterIndep.ReviewLevel);
+        // Repeated failure -> 7 days, level remains 0
+        var fail2Date = fail1Date.AddDays(3);
+        var fail2 = (await service.SubmitReviewAsync("user-1", p.Id, ReviewResult.CouldntSolve, fail2Date)).Value!;
+        Assert.Equal(ProblemStatus.CouldntSolve, fail2.Status);
+        Assert.Equal(fail2Date.AddDays(7), fail2.NextReviewDate);
+        Assert.Equal(0, fail2.ReviewLevel);
 
-        var failDate = new DateOnly(2026, 5, 6);
-        var afterFail = (await service.SubmitReviewAsync("user-1", p.Id, ReviewResult.CouldntSolve, failDate)).Value!;
-        Assert.Equal(ProblemStatus.CouldntSolve, afterFail.Status);
-        Assert.Equal(failDate.AddDays(14), afterFail.NextReviewDate);
-        Assert.Equal(0, afterFail.ReviewLevel);
+        // Independent success restarts from 14 days
+        var indepDate = fail2Date.AddDays(7);
+        var indep = (await service.SubmitReviewAsync("user-1", p.Id, ReviewResult.SolvedIndependently, indepDate)).Value!;
+        Assert.Equal(indepDate.AddDays(14), indep.NextReviewDate);
+        Assert.Equal(1, indep.ReviewLevel);
     }
 
     [Fact]
@@ -150,7 +196,7 @@ public class ReviewSchedulingServiceTests
 
         var earlyDate = new DateOnly(2026, 1, 3);
         var first = (await service.SubmitReviewAsync("user-1", p.Id, ReviewResult.CouldntSolve, earlyDate)).Value!;
-        Assert.Equal(earlyDate.AddDays(14), first.NextReviewDate);
+        Assert.Equal(earlyDate.AddDays(3), first.NextReviewDate);
 
         var second = (await service.SubmitReviewAsync("user-1", p.Id, ReviewResult.SolvedIndependently, earlyDate)).Value!;
         Assert.Equal(ProblemStatus.SolvedIndependently, second.Status);
@@ -263,10 +309,10 @@ public class ReviewSchedulingServiceTests
         await service.SubmitReviewAsync("user-1", pIndep.Id, ReviewResult.SolvedIndependently, new DateOnly(2026, 1, 27)); // +14 = 2026-02-10
 
         var pHelp = (await service.CreateProblemAsync("user-1", "Help", "LC", null, new DateOnly(2026, 1, 1))).Value!;
-        await service.SubmitReviewAsync("user-1", pHelp.Id, ReviewResult.SolvedWithHelp, new DateOnly(2026, 1, 27)); // +14 = 2026-02-10
+        await service.SubmitReviewAsync("user-1", pHelp.Id, ReviewResult.SolvedWithHelp, new DateOnly(2026, 2, 3)); // +7 = 2026-02-10
 
         var pFail = (await service.CreateProblemAsync("user-1", "Fail", "LC", null, new DateOnly(2026, 1, 1))).Value!;
-        await service.SubmitReviewAsync("user-1", pFail.Id, ReviewResult.CouldntSolve, new DateOnly(2026, 1, 27)); // +14 = 2026-02-10
+        await service.SubmitReviewAsync("user-1", pFail.Id, ReviewResult.CouldntSolve, new DateOnly(2026, 2, 7)); // +3 = 2026-02-10
 
         var pNotRev = (await service.CreateProblemAsync("user-1", "NotRev", "LC", null, new DateOnly(2026, 2, 3))).Value!; // +7 = 2026-02-10
 

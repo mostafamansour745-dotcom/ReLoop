@@ -186,7 +186,7 @@ This means the user needed hints, assistance, or an external solution.
 
 This includes a situation where the user needed an editorial or other external help to understand the solution, even if they subsequently wrote the code themselves.
 
-- Schedule the next review after 14 days.
+- Schedule the next review at half of the current interval, with a minimum of **7 days** (e.g., 14 → 7, 30 → 15, 60 → 30, 90 → 45; initial 7-day level → 7 days).
 - Do not advance the independent-success level.
 - Preserve the current independent-success level.
 
@@ -194,8 +194,9 @@ This includes a situation where the user needed an editorial or other external h
 
 This means the user attempted the problem but could not solve it independently.
 
-- Schedule the next review after 14 days.
-- Reset the independent-success progression to its starting level.
+- On first failure (when the previous status was not `Couldn't solve`), schedule the next review after **3 days**.
+- On repeated consecutive failure (when the previous status was already `Couldn't solve`), schedule the next review after **7 days** to avoid an endless 3-day loop.
+- Reset the independent-success progression to its starting level (`0`). After a subsequent independent success, progression restarts at 14 days.
 
 #### Review Date Calculation
 

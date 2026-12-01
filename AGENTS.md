@@ -84,9 +84,9 @@ Notes/explanations, tags/categories, analytics/dashboards, streaks/gamification,
   - **Archived Problems:** Reject `Edit`, `Review`, `Snooze`, and `Undo` while `IsArchived = true` (must be restored first). Exclude archived problems from active lists and the Review Queue.
   - **Review Queue:** Active problems (`IsArchived = false`) with `NextReviewDate <= clientLocalDate`, sorted by `NextReviewDate` ASC, then status priority: `NotReviewed` → `Couldn't solve` → `Solved with help` → `Solved independently`.
   - **Review Outcomes & Early/Same-Day Review:**
-    - `SolvedIndependently`: schedule `localDate + intervals[ReviewLevel]` and increment `ReviewLevel` (clamped at 90-day index).
-    - `SolvedWithHelp`: schedule `localDate + 14 days`; keep `ReviewLevel` unchanged.
-    - `CouldntSolve`: schedule `localDate + 14 days`; reset `ReviewLevel` to `0`.
+    - `SolvedIndependently`: schedule `localDate + intervals[ReviewLevel]` and increment `ReviewLevel` (clamped after reaching the 90-day tier).
+    - `SolvedWithHelp`: schedule `localDate + max(currentInterval / 2, 7)` days (7→7, 14→7, 30→15, 60→30, 90→45); keep `ReviewLevel` unchanged.
+    - `CouldntSolve`: schedule `localDate + 3` days on first failure, or `localDate + 7` days on repeated consecutive failure (`Status == CouldntSolve`); reset `ReviewLevel` to `0`.
     - Early reviews (`Review Now`) and multiple attempts on the same day are allowed; each attempt creates a `ReviewHistory` row and recalculates from the actual review date.
   - **Snooze:** Allowed **only for active, due problems** (`7`, `14`, or `30` days from `localDate`). Sets `UndoLocked = true` on the latest undoable `ReviewHistory` row (if any), writes to `SnoozeHistory`, and updates `NextReviewDate` without changing `Status` or `ReviewLevel`.
   - **Undo:** Single-step only on the latest `ReviewHistory` row. Restore `Status`, `ReviewLevel`, and `NextReviewDate` from `Previous*` snapshot and set `IsUndone = true`. Reject Undo if the problem is archived or if the latest review row has `IsUndone = true` or `UndoLocked = true`.
